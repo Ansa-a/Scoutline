@@ -22,8 +22,8 @@ class EnrichmentController extends Controller
     public function enrich(Request $request)
     {
         set_time_limit(500);
-
         try {
+            
             $validated = $request->validate([
                 'name'    => 'required|string|max:255',
                 'website' => 'nullable|string|max:255',
@@ -44,8 +44,6 @@ class EnrichmentController extends Controller
             }
 
             $domain = $this->getDomain($validated['name'], $validated['website'] ?? null, $apiKey);
-
-            // Toggle it off to disable contact fetching until you have credits
             $needsContact = true;
 
             $leads = [];

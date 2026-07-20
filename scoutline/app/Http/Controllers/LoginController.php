@@ -35,7 +35,9 @@ class LoginController extends Controller
         Auth::logout();                                                       // Log the user out
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+
         // Redirect to login page with a success message
         return redirect('/login')->with('success', 'Logged out successfully.');
 } 
+
     }
