@@ -1,25 +1,33 @@
 /*
    1. DASHBOARD GRID & FRAMEWORK STYLING
  */
-.dashboard {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 40px 20px;
-}
+.dashboard { max-width: 1200px; margin: 0 auto; padding: 40px 20px; }
+.dashboard-shifted { margin-left: 70px; }
 
 .dash-head {
     display: flex;
     justify-content: space-between;
-    align-items: center;
-    margin-bottom: 32px;
+    align-items: flex-end;
+    margin-bottom: 20px;
     border-bottom: 1px solid var(--border-dark);
     padding-bottom: 16px;
+}
+
+.dash-head .dash-eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--signal-green);
+    display: block;
+    margin-bottom: 6px;
 }
 
 .dash-head h2 {
     font-size: 1.6rem;
     font-weight: 700;
     color: var(--text-white);
+    font-family: var(--font-display);
 }
 
 .scope-count {
@@ -32,6 +40,79 @@
     font-weight: 600;
     letter-spacing: 0.05em;
     text-transform: uppercase;
+    font-family: var(--font-mono);
+}
+
+/*
+   STAT READOUT STRIP
+   Real numbers instead of decoration — this is what makes the tool look like
+   it's actively doing intelligence work, not just listing table rows.
+*/
+.stat-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+    /* Sticky so counts + search stay visible while scrolling the ledger below
+    instead of eating fixed vertical space on every load. Solid background is
+    required — .stat-strip itself is just a transparent grid container, so
+    without it the ledger rows would show through the gaps between cards
+    while scrolling underneath. Height is variable (grid can wrap to fewer
+    columns on narrow viewports/responsive.css breakpoints), so the exact
+    stuck top offset for .bulk-action-bar below is measured in JS via
+    ResizeObserver rather than hardcoded here — see updateStickyOffsets()
+    in dashboard.js. */
+    position: sticky;
+    top: 0;
+    z-index: 60;
+    background-color: var(--bg-dark, #06090b);
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border-dark);
+}
+
+.stat-card {
+    background-color: var(--card-dark);
+    border: 1px solid var(--border-dark);
+    border-radius: var(--radius-md);
+    padding: 16px 18px;
+    position: relative;
+    overflow: hidden;
+}
+
+.stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 2px;
+    height: 100%;
+    background: var(--signal-green);
+    opacity: 0.6;
+}
+
+.stat-card.stat-primary::before { background: var(--primary-gold); }
+
+.stat-label {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+}
+
+.stat-value {
+    font-family: var(--font-mono);
+    font-size: 1.6rem;
+    font-weight: 600;
+    color: var(--text-white);
+    line-height: 1;
+}
+
+.stat-value .stat-unit {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    font-weight: 400;
+    margin-left: 4px;
 }
 
 /*
@@ -41,13 +122,27 @@
     background-color: var(--card-dark);
     border: 1px solid var(--border-dark);
     border-radius: var(--radius-lg);
-    padding: 24px;
+    padding: 20px 24px;
     display: grid;
-    grid-template-columns: 1fr 1fr auto;
+    grid-template-columns: 1fr 1fr auto auto;
     gap: 20px;
     align-items: flex-end;
     margin-bottom: 24px;
     box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    position: relative;
+}
+
+.console::before {
+    content: 'TARGET PARAMETERS';
+    position: absolute;
+    top: -9px;
+    left: 20px;
+    background: var(--card-dark);
+    padding: 0 8px;
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    letter-spacing: 0.15em;
+    color: var(--text-muted);
 }
 
 .console-field {
@@ -57,12 +152,13 @@
 }
 
 .console-field label {
-    color: var(--text-muted);
-    font-size: 0.75rem;
+    color: var(--signal-green);
+    font-size: 0.68rem;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.1em;
     margin-bottom: 8px;
     font-weight: 600;
+    font-family: var(--font-mono);
 }
 
 .console-field input {
@@ -72,12 +168,14 @@
     border-radius: var(--radius-md);
     color: var(--text-white);
     font-size: 0.95rem;
+    font-family: var(--font-mono);
     transition: all 0.2s ease;
 }
 
 .console-field input:focus {
     outline: none;
     border-color: var(--primary-gold);
+    box-shadow: 0 0 0 3px rgba(242, 169, 59, 0.12);
 }
 
 /* Interrogation Scan Status Bar */
@@ -109,38 +207,155 @@
     box-shadow: 0 16px 40px rgba(0,0,0,0.3);
 }
 
+/* Horizontal scroll lives on its own wrapper, separate from .ledger's
+   overflow:hidden (which exists only to clip the table to the card's
+   rounded corners). Without this split, any column that pushes past the
+   card's width — e.g. the Email column toggling on — gets silently
+   clipped instead of scrolled to. */
+.ledger-scroll {
+    overflow-x: auto;
+    overflow-y: auto;       
+    /* Fallback only — real value is set inline by setupLedgerScrollHeightSync()
+    in dashboard.js, which measures actual remaining viewport space below this
+    element instead of guessing a fixed px offset for everything above it.
+    That guess (420px) was already wrong by the time the sticky header/bulk
+    bar changes landed, and would go stale again the next time anything above
+    the table changes height. This fallback only matters for the instant
+    before that JS runs on first paint. */
+    max-height: calc(100vh - 420px);
+}
+
 .ledger table {
     width: 100%;
+    min-width: 1080px; /* fixed columns (~760px) + reasonable minimum for
+                           the two flexible Name/Address columns; forces
+                           horizontal scroll on the wrapper rather than
+                           squeezing either column below usable width */
+    table-layout: fixed;
     border-collapse: collapse;
     text-align: left;
 }
 
+/* When the email column expands (0 -> 180px, see col.col-email below),
+   the table's min-width needs to grow by that same 180px — otherwise
+   the browser stays under the 1080px floor and steals the extra space
+   from Name/Address instead of widening the table, which is what was
+   squeezing them again. This forces a real horizontal scroll instead. */
+.ledger.show-email-column table {
+    min-width: 1260px;
+}
+
+.ledger col.col-select   { width: 44px; }
+.ledger col.col-signal   { width: 60px; }
+/* col-name / col-address intentionally have NO fixed width — business
+   names and UK addresses vary too much in length for a guessed pixel
+   value to hold up against real data. table-layout:fixed splits
+   whatever width is left over (after the fixed columns below) evenly
+   between these two, which is what actually keeps rows from wrapping
+   unpredictably. */
+.ledger col.col-phone    { width: 130px; }
+.ledger col.col-web      { width: 90px; }
+.ledger col.col-email    { width: 0; transition: width 0.15s ease; } /* 0 by default — see .email-column below */
+.ledger col.col-category { width: 130px; }
+.ledger col.col-scanned  { width: 140px; }
+.ledger col.col-actions  { width: 220px; } /* was 150px, sized for delete alone. Now holds Fetch/View Leads + edit + delete: ~104px (reveal-btn text+padding) + 28px (edit) + 32px (delete) + 2x8px gaps = ~180px, +buffer for the overlay scrollbar. Widen this again if another action button gets added. */
+
+.ledger.show-email-column col.col-email { width: 180px; }
+
 .ledger th {
-    background-color: rgba(255, 255, 255, 0.02);
+    position: sticky;
+    top: 0;                 /* Pin it to the top of the scroll container */
+    z-index: 10;            /* Ensure it stays above the table rows */
+    background-color: var(--card-dark); /* Solid background to hide scrolling rows */
+    
+    /* Keep your existing styles below */
     border-bottom: 1px solid var(--border-dark);
-    padding: 16px 24px;
+    padding: 14px 20px;
     color: var(--text-muted);
-    font-size: 0.75rem;
+    font-size: 0.68rem;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.1em;
     font-weight: 600;
+    font-family: var(--font-mono);
 }
 
 .ledger td {
-    padding: 18px 24px;
+    padding: 16px 20px;
     border-bottom: 1px solid var(--border-dark);
-    font-size: 0.95rem;
+    font-size: 0.9rem;
     color: var(--text-white);
+    vertical-align: top; /* was middle — with Name/Address now wrapping
+                             to variable line counts, middle-aligned
+                             single-line cells (Phone, Category) floated
+                             at different heights row to row */
+}
+
+.ledger tbody tr:not(.nested-lead-row) {
+    position: relative;
+    transition: background-color 0.15s ease;
+}
+
+.ledger tbody tr:not(.nested-lead-row):hover {
+    background-color: rgba(255, 255, 255, 0.015);
+}
+
+/* Signal indicator — the signature element. Idle bars for unscanned businesses,
+   green pulsing bars once contacts have been found for that business. Gives an
+   at-a-glance read of table state across large paginated result sets. */
+.ledger tbody tr:not(.nested-lead-row) td:nth-child(1),
+.ledger tbody tr:not(.nested-lead-row) td:nth-child(2) {
     vertical-align: middle;
 }
 
+.signal-indicator {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 14px;
+}
+
+.signal-indicator .bar {
+    width: 3px;
+    background-color: var(--border-dark);
+    border-radius: 1px;
+}
+
+.signal-indicator .bar:nth-child(1) { height: 40%; }
+.signal-indicator .bar:nth-child(2) { height: 65%; }
+.signal-indicator .bar:nth-child(3) { height: 100%; }
+
+.signal-indicator.signal-active .bar {
+    background-color: var(--signal-green);
+    animation: signal-pulse 1.6s ease-in-out infinite;
+}
+.signal-indicator.signal-active .bar:nth-child(2) { animation-delay: 0.15s; }
+.signal-indicator.signal-active .bar:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes signal-pulse {
+    0%, 100% { opacity: 0.5; }
+    50% { opacity: 1; }
+}
+
 .cell-name { font-weight: 600; }
-.cell-mono { font-family: monospace; color: var(--text-muted); font-size: 0.85rem; }
+.cell-mono, .cell-scanned, .cell-phone { font-family: var(--font-mono); font-size: 0.82rem; }
 .cell-domain { color: var(--primary-gold); font-weight: 500; }
 .cell-phone { color: #60a5fa; }
-.cell-link { color: #10b981; text-decoration: underline; }
-.cell-unavailable { color: #71717a; }
+.cell-link { color: #10b981; text-decoration: underline; font-family: var(--font-mono); font-size: 0.82rem; }
+.cell-unavailable { color: #71717a; font-family: var(--font-mono); font-size: 0.82rem; }
 .cell-scanned { color: #e4e4e7; }
+
+.cell-category-pill {
+    display: inline-block;
+    background: rgba(242, 169, 59, 0.08);
+    border: 1px solid rgba(242, 169, 59, 0.2);
+    color: var(--primary-gold);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    padding: 3px 10px;
+    border-radius: 20px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
 
 /* Interactive Table Action Row Elements */
 .reveal-btn {
@@ -210,7 +425,7 @@
     color: var(--text-white);
 }
 .btn-ghost:hover { background-color: rgba(255,255,255,0.03); border-color: var(--text-white); }
-.btn-signal { background-color: var(--primary-gold); color: #000; font-weight: 600; padding: 12px 24px; border: none; border-radius: var(--radius-md); cursor: pointer; }
+.btn-signal { background-color: var(--primary-gold); color: #000; font-weight: 600; font-family: var(--font-display); padding: 12px 24px; border: none; border-radius: var(--radius-md); cursor: pointer; }
 .btn-signal:hover { opacity: 0.9; }
 /* =========================================================================
    5. NESTED EXTENSION: CORE ENRICHMENT LOGISTICAL MATRIX
@@ -415,6 +630,68 @@
             letter-spacing: 0.02em;
             text-align: center;
         }
+        .queued-scans-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin: 0 0 16px;
+        }
+
+        .queued-scan-entry {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 10px 14px;
+            border-radius: var(--radius-md);
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-dark);
+            font-family: var(--font-mono);
+            animation: queued-scan-fade-in 0.25s ease;
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+
+        .queued-scan-label {
+            font-size: 0.82rem;
+            color: #e4e4e7;
+        }
+
+        .queued-scan-status {
+            font-size: 0.68rem;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #a1a1aa;
+            padding: 3px 10px;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.05);
+            white-space: nowrap;
+        }
+
+        .queued-scan-entry[data-state="queued"] .queued-scan-status {
+            color: var(--primary-gold);
+            background: rgba(242, 169, 59, 0.12);
+        }
+
+        .queued-scan-entry[data-state="scanning"] .queued-scan-status {
+            color: #10b981;
+            background: rgba(16, 185, 129, 0.12);
+        }
+
+        .queued-scan-entry[data-state="error"] .queued-scan-status {
+            color: #ef4444;
+            background: rgba(239, 68, 68, 0.12);
+        }
+
+        .queued-scan-entry[data-state="done"] {
+            opacity: 0;
+            transform: translateY(-4px);
+        }
+
+        @keyframes queued-scan-fade-in {
+            from { opacity: 0; transform: translateY(-6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
 
         @keyframes scan-radar-spin {
             from { transform: rotate(0deg); }
@@ -424,7 +701,224 @@
             0% { transform: translate(-50%, -50%) scale(0); opacity: 0.7; }
             100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
         }
-        @keyframes scan-radar-target-glow {
-            0% { opacity: 0.15; transform: scale(0.9); }
-            100% { opacity: 1; transform: scale(1.1); }
-        }
+        .ledger-pagination { font-family: var(--font-sans); }
+.ledger-pagination #paginationSummary,
+.ledger-pagination #paginationPageIndicator {
+    font-family: var(--font-mono);
+}
+/* Alerts — replaces the inline-styled banners */
+.scan-alert {
+    color: #fff;
+    padding: 12px 16px;
+    border-radius: var(--radius-md);
+    margin: 1rem 0;
+    font-size: 0.88rem;
+    border-left: 3px solid;
+}
+.scan-alert-error { background: rgba(127, 29, 29, 0.4); border-color: #ef4444; }
+.scan-alert-info { background: rgba(22, 78, 99, 0.4); border-color: #35D399; }
+
+/* Limit input — replaces inline styles on the scope-count field */
+.scope-limit-input {
+    width: 180px;
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border-dark);
+    background: rgba(255,255,255,0.03);
+    color: var(--text-white);
+    font-size: 0.85rem;
+    font-family: var(--font-mono);
+}
+
+/* Toggle between "Leads found: N" and the limit input inside #scopeCount.
+   Both elements always exist in the DOM; only one is visible at a time. */
+.scope-leads-text {
+    cursor: pointer;
+}
+.scope-leads-text:hover {
+    text-decoration: underline;
+}
+.scope-leads-text.is-hidden,
+.scope-limit-input.is-hidden {
+    display: none;
+}
+
+/* Signal column width — icon-only, keep it tight */
+.th-signal { width: 60px; }
+
+/* Email column — collapsed until "Fetch Emails" is clicked (see
+   bulkFetchEmails in dashboard.js), and collapsed again on every new scan.
+   Not tied to data availability — this is purely a "did the user ask to
+   see it" toggle.
+   IMPORTANT: this no longer uses display:none. The column's width is
+   controlled by col.col-email above (0 -> 180px), and the cell itself
+   just clips its own padding/content at zero width. Keeping every cell
+   as a real table-cell (never removed from the render tree) is what
+   keeps this column in sync with the table's colgroup — a column that
+   disappears with display:none and reappears later is exactly what
+   pushed the Actions column out of view. */
+.email-column {
+    overflow: hidden;
+    white-space: nowrap;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+}
+.ledger.show-email-column .email-column {
+    padding-left: 20px !important;
+    padding-right: 20px !important;
+}
+
+/* Select column — checkbox only, keep it tight */
+.th-select { width: 44px; }
+.row-select-checkbox,
+#selectAllBusinesses {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--primary-gold);
+    cursor: pointer;
+}
+.row-select-checkbox:disabled { cursor: not-allowed; opacity: 0.35; }
+
+/* Bulk email fetch bar — appears above the ledger once >=1 business is selected */
+.bulk-action-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background-color: var(--card-dark);
+    border: 1px solid var(--border-dark);
+    border-radius: var(--radius-md);
+    padding: 12px 18px;
+    margin-bottom: 12px;
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    /* Sticks directly under the (also sticky) stat-strip. --stat-strip-sticky-height
+    is set in JS from the strip's real measured height, since that height isn't
+    fixed (grid wraps at narrower widths) — see updateStickyOffsets() in
+    dashboard.js. The fallback here only matters before that JS has run once. */
+    position: sticky;
+    top: var(--stat-strip-sticky-height, 96px);
+    z-index: 55;
+}
+.bulk-action-bar.is-hidden { display: none; }
+.bulk-action-bar .btn-signal { padding: 8px 18px; font-size: 0.82rem; }
+
+/* Pagination bar — replaces inline flex styles */
+.ledger-pagination {
+    display: none;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 20px;
+    border-top: 1px solid var(--border-dark);
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.ledger-pagination.active { display: flex; }
+.ledger-pagination-controls { display: flex; align-items: center; gap: 10px; }
+#paginationPrevBtn:disabled, #paginationNextBtn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Actions cell + delete button — replaces inline styles/handlers.
+   display:flex must NOT go on .td-actions itself: that class is applied
+   directly to the <td>, and display:flex on a table cell overrides its
+   table-cell sizing, which was the root cause of the buttons getting
+   clipped once the Email column pushed the table wider. The flex layout
+   now lives on .td-actions-inner, a plain div nested inside the <td>.
+
+   NOTE: this was previously position:sticky to pin it to the right edge
+   of the scroll container. Reverted — sticky positioning made it float
+   on top of the Scanned At column instead of scrolling in normal flow
+   with the rest of the row, so the table looked like only part of it
+   was scrollable. It now scrolls with everything else. */
+.td-actions {
+    overflow: hidden;
+}
+.td-actions-inner { display: flex; align-items: center; gap: 8px; }
+.ledger tbody tr:not(.nested-lead-row) td.td-actions {
+    vertical-align: middle;
+}
+
+.btn-delete {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    border: 1px solid #ef4444;
+    color: #ef4444;
+    background: rgba(239, 68, 68, 0.05);
+    text-decoration: none;
+    transition: background 0.2s ease;
+    flex-shrink: 0;
+}
+.btn-delete:hover { background: rgba(239, 68, 68, 0.2); }
+.btn-delete svg { width: 16px; height: 16px; }
+
+.btn-edit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    border: 1px solid var(--border-dark);
+    color: var(--text-white);
+    background: rgba(255, 255, 255, 0.03);
+    text-decoration: none;
+    transition: background 0.2s ease;
+    flex-shrink: 0;
+}
+.btn-edit:hover { background: rgba(255, 255, 255, 0.1); }
+.btn-edit svg { width: 16px; height: 16px; }
+.btn-edit.is-disabled { opacity: 0.35; pointer-events: none; }
+/* Add this to the bottom of your CSS file */
+.sticky-top-panel {
+    position: sticky;
+    top: 0;
+    z-index: 40; /* Ensures it stays above the table and its sticky headers */
+    
+    /* Pull the background color variable used in your theme so it matches seamlessly */
+    background-color: var(--bg-dark, #06090b); 
+    
+    /* Compensate for the dashboard's padding to keep it flush against the top */
+    margin-top: -40px;
+    padding-top: 40px;
+    
+    /* Add a little padding at the bottom before the table starts */
+    padding-bottom: 20px; 
+}
+.pagination-info {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.page-size-input {
+    background-color: var(--bg-dark, #06090b);
+    border: 1px solid var(--border-dark, #3f3f46);
+    color: var(--text-white, #fff);
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-family: var(--font-mono);
+    width: 65px; /* Keeps the input compact */
+    outline: none;
+    transition: border-color 0.2s ease;
+}
+
+.page-size-input:focus,
+.page-size-input:hover {
+    border-color: var(--primary-gold, #f2a93b);
+}
+/* Remove arrows for Chrome, Safari, Edge, Opera */
+.page-size-input::-webkit-outer-spin-button,
+.page-size-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+/* Remove arrows for Firefox */
+.page-size-input {
+    -moz-appearance: textfield;
+}

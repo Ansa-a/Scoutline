@@ -16,6 +16,7 @@ class Business extends Model
         'address',
         'category',
         'phone',
+        'email',
         'website',
         'fetched_at', // <-- Allows Laravel to save your FastAPI timestamp!
     ];

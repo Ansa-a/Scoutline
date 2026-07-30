@@ -16,7 +16,7 @@ return new class extends Migration
             $table->text('address')->nullable();
             $table->string('category');
             $table->string('phone')->nullable();
-            $table->string('website')->nullable();
+            $table->text('website')->nullable();
             $table->timestamp('fetched_at')->nullable(); // Stores FastAPI timestamp!
             $table->timestamps(); // Generates created_at and updated_at automatically
         });

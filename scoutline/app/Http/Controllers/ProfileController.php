@@ -2,24 +2,24 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 
 class ProfileController extends Controller
 {
-     // Handles the edit profile request. Redirects back as the form is shown in a drawer.
+    // Handles the edit profile request. Redirects back as the form is shown in a drawer.
     public function edit()
     {
         return redirect()->back();
-        }
+    }
 
     // Updates the authenticated user's profile information. 
-    // Validates name, email and current password. Help updating password and then returns JSON response for frontend.
     public function update(Request $request)
     {
         $user = $request->user();
+        
         // validating the user's input.
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -27,14 +27,35 @@ class ProfileController extends Controller
             'current_password' => ['required', 'current_password'],
             'password' => ['nullable', 'confirmed', Password::defaults()],
         ]);
+
         $user->name = $validated['name'];
         $user->email = $validated['email'];
-        // encrypting the new password that the user will give.
+
+        // If a new password is provided
         if (!empty($validated['password'])) {
             $user->password = Hash::make($validated['password']);
+            $user->save();
+
+            // Clear all database sessions for this user
+            \DB::table('sessions')->where('user_id', $user->id)->delete();
+
+            // Invalidate current session and regenerate token
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            // Flash success message for the login page
+            session()->flash('status', 'Your password has been changed successfully. Please log in with your new password.');
+
+            // Return JSON redirect for the frontend AJAX handler
+            return response()->json([
+                'success' => true,
+                'redirect' => '/login'
+            ]);
         }
+
+        // Save standard profile info updates (Name/Email) if password wasn't changed
         $user->save();
-        // sending the response back to frontend with a success msg and not refreshing the whole page.
+
         return response()->json([
             'success' => true,
             'message' => 'Profile updated successfully!',

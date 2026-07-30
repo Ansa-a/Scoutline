@@ -26,13 +26,24 @@ Route::middleware(['auth', \App\Http\Middleware\PreventBackHistory::class])->gro
     Route::get('/dashboard', fn() => view('dashboard'));
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
     // Tools that require a user session
-    Route::post('/scan', [LeadScanController::class, 'scan'])->name('scan');
+    Route::post('/scan/start', [LeadScanController::class, 'startScan'])->name('scan.start');
+    Route::get('/scan/status/{jobId}', [LeadScanController::class, 'checkStatus'])->name('scan.status');
+    Route::get('/scan/active', [LeadScanController::class, 'activeJobs'])->name('scan.active');
+    Route::post('/scan/save-live', [LeadScanController::class, 'saveLiveResults'])->name('scan.save-live');
+    Route::post('/scan/save', [LeadScanController::class, 'saveResults'])->name('scan.save'); // New endpoint to handle DB saves
+    Route::post('/scan/release-lock', [LeadScanController::class, 'releaseLock']);
+    Route::put('/lead-scan/business/{id}', [LeadScanController::class, 'updateBusiness'])->name('business.update');
+    Route::post('/api/email/start', [LeadScanController::class, 'startEmailScan'])->name('email.start');
+    Route::get('/api/email/status/{jobId}', [LeadScanController::class, 'checkEmailStatus'])->name('email.status');
+    Route::post('/api/email/save-live', [LeadScanController::class, 'saveEmailLiveResults'])->name('email.save-live');
+    Route::post('/api/email/save', [LeadScanController::class, 'saveEmailResults'])->name('email.save');
     Route::get('/history', [LeadScanController::class, 'history'])->name('history.index');//search history
     Route::post('/business/enrich', [EnrichmentController::class, 'enrich'])->name('api.enrich');
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     // Delete button
     Route::delete('/lead-scan/business/{businessId}', [LeadScanController::class, 'destroyBusiness'])->name('business.destroy');
+    Route::delete('/search/history/{id}', [LeadScanController::class, 'deleteSearch'])->name('search.delete');
 });
 
 // PUBLIC/STANDALONE ROUTES

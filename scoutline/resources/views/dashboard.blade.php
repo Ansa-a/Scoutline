@@ -6,70 +6,133 @@
     <x-slot:title>Prospector — Live Lead Radar</x-slot:title>
     <!-- MENU TOGGLE (Left Sidebar) -->
     <div class="sidebar-toggle" onclick="toggleSidebar()" title="Open Navigation">
-        <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+        <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="none" stroke="currentColor"
+            stroke-width="3" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
             <path d="M9 18l6-6-6-6"></path>
         </svg>
     </div>
     <!-- Left Sliding Sidebar Component -->
     <x-sidebar />
     <!-- MAIN DASHBOARD CONTENT -->
-    <section class="dashboard" style="margin-left: 70px;">
+    <section class="dashboard dashboard-shifted">
         <!-- Dashboard Header -->
-        <div class="dash-head">
-            <h2>Local Business Discovery</h2>
-            <span class="scope-count" id="scopeCount">
-                @if(session('results'))
-                    Leads found: {{ count(session('results')) }}
-                @else
-                    <input type="number" id="businessLimitInput" name="limit" form="scanForm"
-                           min="1" max="60" step="1"
-                           value="{{ old('limit', session('last_limit', 20)) }}"
-                           placeholder="How many businesses?" class="scope-limit-input"
-                           style="width:180px; padding:6px 12px; border-radius:6px; border:1px solid #334155; background:rgba(255,255,255,0.03); color:#e2e8f0; font-size:0.85rem;">
-                @endif
-            </span>
+        <div class="sticky-top-panel"></div>
+            <div class="dash-head">
+                <div>
+                    <span class="dash-eyebrow">SCOUTLINE // OPERATOR CONSOLE</span>
+                    <h2>Local Business Discovery</h2>
+                </div>
+                <span class="scope-count" id="scopeCount">
+                    {{-- Both elements always render. Only ONE is visible at a time,
+                    toggled via the .is-hidden class (never removed from the DOM),
+                    so the limit input can never silently disappear again. --}}
+                    <span id="leadsFoundText" class="scope-leads-text{{ session('results') ? '' : ' is-hidden' }}"
+                        onclick="toggleLimitInput()" title="Click to run a new scan with a different limit">
+                        Leads found: {{ session('results') ? count(session('results')) : 0 }}
+                    </span>
+                    <input type="number" id="businessLimitInput" name="limit" form="scanForm" min="1" step="1"
+                        value="{{ old('limit', session('last_limit', 20)) }}" placeholder="How many businesses?"
+                        class="scope-limit-input{{ session('results') ? ' is-hidden' : '' }}">
+                </span>
+            </div>
+
+            <!-- STAT READOUT STRIP -->
+            <div class="stat-strip" id="statStrip">
+                <div class="stat-card stat-primary">
+                    <div class="stat-label">Businesses Tracked</div>
+                    <div class="stat-value" id="statTracked">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Active Signals</div>
+                    <div class="stat-value" id="statSignals">0</div>
+                </div>
+                <div class="stat-card stat-search">
+                    <div class="stat-label">Search Leads</div>
+                    <input type="text" id="leadSearchInput" class="stat-search-input"
+                        placeholder="Name, email, phone, or address" autocomplete="off">
+                </div>
+            </div>
+
+            <style>
+                /* Scoped fallback styling for the lead search stat card — move this
+                into dashboard.css once that file is available, this block can
+                then be deleted. */
+                .stat-card.stat-search {
+                    display: flex;
+                    flex-direction: column;
+                    justify-content: center;
+                }
+
+                .stat-search-input {
+                    background: rgba(255, 255, 255, 0.05);
+                    border: 1px solid rgba(255, 255, 255, 0.12);
+                    border-radius: 6px;
+                    color: inherit;
+                    font-size: 0.95rem;
+                    padding: 6px 10px;
+                    margin-top: 4px;
+                    width: 100%;
+                    box-sizing: border-box;
+                }
+
+                .stat-search-input:focus {
+                    outline: none;
+                    border-color: var(--color-signal, #38bdf8);
+                }
+
+                .stat-search-input::placeholder {
+                    color: #a1a1aa;
+                }
+            </style>
+
+            <!-- SCAN FORM -->
+            <form action="#" method="POST" class="console" id="scanForm">
+                @csrf
+
+                <div class="console-field">
+                    <label for="categoryInput">Category</label>
+                    <input type="text" id="categoryInput" name="category" placeholder="e.g. Logistics, Bakery"
+                        value="{{ old('category', session('last_category', '')) }}">
+                </div>
+
+                <div class="console-field">
+                    <label for="locationInput">Location</label>
+                    <input type="text" id="locationInput" name="location" placeholder="e.g. Gulberg, Lahore"
+                        value="{{ old('location', session('last_location', '')) }}">
+                </div>
+
+                <button type="submit" class="btn btn-signal" id="scanBtn">
+                    <span class="mini-sweep" id="btnSweep"></span>
+                    <span id="scanBtnLabel">Run Scan</span>
+                </button>
+
+                <!-- Download CSV Button -->
+                <button type="button" class="icon-btn" id="downloadBusinessesBtn"
+                    onclick="openDownloadColumnsModal()" title="Download this search (CSV)"
+                    aria-label="Download this search as CSV">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path d="M12 3v12" />
+                        <path d="M7 10l5 5 5-5" />
+                        <path d="M4 19h16" />
+                    </svg>
+                </button>
+            </form>
         </div>
-        <!-- SCAN FORM -->
-        <form action="{{ route('scan') }}" method="POST" class="console" id="scanForm" style="display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap;">
-            @csrf
-            
-            <div class="console-field" style="flex:1 1 150px; min-width:0;">
-                <label for="categoryInput">Business Category</label>
-                <input type="text" id="categoryInput" name="category" placeholder="e.g. Logistics, Bakery" value="{{ old('category', session('last_category', '')) }}">
-            </div>
-            
-            <div class="console-field" style="flex:1 1 150px; min-width:0;">
-                <label for="locationInput">Location Target</label>
-                <input type="text" id="locationInput" name="location" placeholder="e.g. Gulberg, Lahore" value="{{ old('location', session('last_location', '')) }}">
-            </div>
-
-            <button type="submit" class="btn btn-signal" id="scanBtn" style="flex-shrink:0;">
-                <span class="mini-sweep" id="btnSweep"></span>
-                <span id="scanBtnLabel">Run Scan</span>
-            </button>
-
-            <!-- Download CSV Button -->
-            <button type="button" class="icon-btn" id="downloadBusinessesBtn" onclick="downloadCurrentSearchBusinessesCsv()" title="Download this search (CSV)" aria-label="Download this search as CSV">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M12 3v12"/>
-                    <path d="M7 10l5 5 5-5"/>
-                    <path d="M4 19h16"/>
-                </svg>
-            </button>
-        </form>
         <!-- RESULTS AREA -->
-        <div id="resultsArea" data-enrich-url="{{ route('api.enrich') }}" data-initial-results="{{ json_encode(session('results') ?? []) }}">
+        <div id="resultsArea" data-enrich-url="{{ route('api.enrich') }}"
+            data-initial-results="{{ json_encode(session('results') ?? []) }}">
 
             <!-- Error / Info Messages -->
             @if(session('error'))
-                <div class="scan-alert" style="background:#7f1d1d; color:#fff; padding:12px; border-radius:6px; margin:1rem 0;">
-                    ⚠️ {{ session('error') }}
+                <div class="scan-alert scan-alert-error">
+                    {{ session('error') }}
                 </div>
             @endif
 
             @if(session('info'))
-                <div class="scan-alert" style="background:#164e63; color:#fff; padding:12px; border-radius:6px; margin:1rem 0;">
-                    ℹ️ {{ session('info') }}
+                <div class="scan-alert scan-alert-info">
+                    {{ session('info') }}
                 </div>
             @endif
 
@@ -88,68 +151,88 @@
                 </div>
                 <p class="scan-radar-status" id="scanRadarStatus">Scanning for businesses...</p>
             </div>
+            <div id="queuedScansList" class="queued-scans-list"></div>
+
+            <!-- Bulk Email Fetch Bar (shown once at least one business is selected) -->
+            <div class="bulk-action-bar is-hidden" id="bulkEmailBar">
+                <span id="bulkEmailCount">0 selected</span>
+                <button type="button" class="btn btn-signal" id="bulkFetchEmailsBtn" onclick="bulkFetchEmails()">
+                    Fetch Emails
+                </button>
+            </div>
+            <div id="email-progress-container" class="mt-3" style="display: none;">
+                <div class="d-flex justify-content-between mb-1" style="font-size: 0.85rem;">
+                    <span class="fw-bold" style="color: var(--color-signal, #38bdf8);">Fetching Emails...</span>
+                    <span id="email-progress-text" style="color: #a1a1aa;">0 / 0</span>
+                </div>
+                <div class="progress"
+                    style="height: 8px; background: rgba(255,255,255,0.05); border-radius: 4px; overflow: hidden;">
+                    <div id="email-progress-bar" class="progress-bar progress-bar-striped progress-bar-animated"
+                        role="progressbar"
+                        style="width: 0%; background: var(--color-signal, #38bdf8); transition: width 0.3s ease;"></div>
+                </div>
+            </div>
 
             <!-- Results Table -->
             <div class="ledger" id="ledgerWrap">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Business Name</th>
-                            <th>Address</th>
-                            <th>Phone</th>
-                            <th>Web</th>
-                            <th>Category</th>
-                            <th>Scanned At</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody id="resultsTableBody">
-                        @if(session('results'))
-                            @foreach (session('results') as $index => $business)
-                                <tr>
-                                    <td class="cell-name" data-label="Business Name">{{ $business['name'] }}</td>
-                                    <td data-label="Address">{{ $business['address'] }}</td>
-                                    <td class="cell-phone" data-label="Phone">{{ $business['phone'] }}</td>
-                                    <td data-label="Web">
-                                        @if($business['website'] !== 'No Website Listed')
-                                            <a href="{{ $business['website'] }}" target="_blank" class="cell-link">Open URL</a>
-                                        @else
-                                            <span class="cell-unavailable">Unavailable</span>
-                                        @endif
-                                    </td>
-                                    <td data-label="Category">{{ $business['category'] }}</td>
-                                    <td class="cell-scanned" data-label="Scanned At">{{ $business['fetched_at'] ?? 'N/A' }}</td>
-                                    <td data-label="Actions" style="display:flex; align-items:center; gap:8px;">
-                                        <button class="reveal-btn" id="fetchBtn-{{ $index }}" 
-                                                data-business-name="{{ $business['name'] }}" 
-                                                data-business-website="{{ $business['website'] }}" 
-                                                onclick="enrichLeads({{ $index }})">Fetch</button>
-                                        
-                                        <a href="#" class="btn-delete" data-id="{{ $business['id'] ?? '' }}"
-                                           style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; border: 1px solid #ef4444; color: #ef4444; background: rgba(239, 68, 68, 0.05); text-decoration: none; transition: all 0.2s; flex-shrink:0;"
-                                           onmouseover="this.style.background='rgba(239, 68, 68, 0.2)';"
-                                           onmouseout="this.style.background='rgba(239, 68, 68, 0.05)';"
-                                           title="Delete Business">
-                                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width: 16px; height: 16px;">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.166 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
-                                            </svg>
-                                        </a>
-                                    </td>
-                                </tr>
-                                <!-- Nested row for enriched leads -->
-                                <tr id="leadRow-{{ $index }}" class="nested-lead-row" style="display: none;">
-                                    <td colspan="7"><div class="nested-lead-wrapper" id="leadWrapper-{{ $index }}"></div></td>
-                                </tr>
-                            @endforeach
-                        @endif
-                    </tbody>
-                </table>
+                <div class="ledger-scroll">
+                    <table>
+                        <colgroup>
+                            <col class="col-select">
+                            <col class="col-signal">
+                            <col class="col-name">
+                            <col class="col-address">
+                            <col class="col-phone">
+                            <col class="col-web">
+                            <col class="col-email email-column">
+                            <col class="col-category">
+                            <col class="col-scanned">
+                            <col class="col-actions">
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th class="th-select">
+                                    <input type="checkbox" id="selectAllBusinesses"
+                                        title="Select all businesses (across all pages) that have a website">
+                                </th>
+                                <th class="th-signal">Signal</th>
+                                <th>Business Name</th>
+                                <th>Address</th>
+                                <th>Phone</th>
+                                <th>Web</th>
+                                <th class="email-column">Email</th>
+                                <th>Category</th>
+                                <th>Scanned At</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="resultsTableBody"></tbody>
+                    </table>
+                </div>
+                <div class="ledger-pagination" id="ledgerPagination">
+    <div class="pagination-info">
+        <span id="paginationSummary"></span>
+        
+        <!-- NEW: Number Input for Page Size -->
+        <input type="number" id="pageSizeInput" class="page-size-input" 
+               value="25" min="1" 
+               placeholder="Qty"
+               onchange="changePageSize(this.value)" 
+               title="Results per page">
+    </div>
+    
+    <div class="ledger-pagination-controls">
+        <button type="button" class="reveal-btn" id="paginationPrevBtn">Prev</button>
+        <span id="paginationPageIndicator"></span>
+        <button type="button" class="reveal-btn" id="paginationNextBtn">Next</button>
+    </div>
+</div>
             </div>
         </div>
     </section>
     <!-- MODALS & DRAWERS -->
     <x-slot:modalsAndDrawers>
-        
+
         <!-- Enrich Fields Modal -->
         <div class="drawer-overlay" id="enrichModalOverlay" onclick="closeEnrichModal()"></div>
         <div class="drawer" id="enrichFieldsModal" style="max-width: 380px;">
@@ -184,6 +267,158 @@
                 <h3 id="allLeadsTitle">All Leads</h3>
             </div>
             <div class="drawer-body" id="allLeadsBody"></div>
+        </div>
+
+
+        <!-- Edit Business Popup -->
+        <div class="popup-modal-overlay" id="editBusinessOverlay" onclick="closeEditBusinessModal()"></div>
+        <div class="popup-modal" id="editBusinessModal" role="dialog" aria-modal="true" aria-labelledby="editBusinessTitle">
+            <div class="popup-modal-head">
+                <h3 id="editBusinessTitle">Edit Business</h3>
+                <span class="popup-modal-close" onclick="closeEditBusinessModal()">&times;</span>
+            </div>
+            <div class="popup-modal-body">
+                <form id="editBusinessForm" onsubmit="submitEditBusiness(event)">
+                    <input type="hidden" id="editBusinessId">
+
+                    <div class="console-field" style="margin-bottom: 12px;">
+                        <label for="editBusinessName">Business Name</label>
+                        <input type="text" id="editBusinessName" required>
+                    </div>
+
+                    <div class="console-field" style="margin-bottom: 12px;">
+                        <label for="editBusinessAddress">Address</label>
+                        <input type="text" id="editBusinessAddress" required>
+                    </div>
+
+                    <div class="console-field" style="margin-bottom: 12px;">
+                        <label for="editBusinessPhone">Phone</label>
+                        <input type="text" id="editBusinessPhone">
+                    </div>
+
+                    <div class="console-field" style="margin-bottom: 12px;">
+                        <label for="editBusinessWebsite">Website</label>
+                        <input type="text" id="editBusinessWebsite">
+                    </div>
+
+                    <div class="console-field" style="margin-bottom: 12px;">
+                        <label for="editBusinessEmail">Email</label>
+                        <input type="email" id="editBusinessEmail">
+                    </div>
+
+                    <button type="submit" class="btn btn-signal" id="editBusinessSubmitBtn" style="width:100%;">
+                        Save Changes
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <style>
+            /* Scoped popup for Edit Business — deliberately NOT using .drawer,
+            which is the slide-in-from-the-side component (enrich modal, all
+            leads modal). This is a centered, dead-center popup instead. Move
+            into dashboard.css proper once that's convenient; can delete this
+            block then. */
+            .popup-modal-overlay {
+                display: none;
+                position: fixed;
+                inset: 0;
+                background: rgba(0, 0, 0, 0.6);
+                z-index: 200;
+            }
+            .popup-modal-overlay.open { display: block; }
+
+            .popup-modal {
+                display: none;
+                position: fixed;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                width: 90%;
+                max-width: 420px;
+                max-height: 85vh;
+                overflow-y: auto;
+                background: var(--bg-panel, #14161c);
+                border: 1px solid var(--border-dark, rgba(255,255,255,0.12));
+                border-radius: 10px;
+                z-index: 201;
+                box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            }
+            .popup-modal.open { display: block; }
+
+            .popup-modal-head {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding: 16px 20px;
+                border-bottom: 1px solid var(--border-dark, rgba(255,255,255,0.12));
+            }
+            .popup-modal-head h3 { margin: 0; font-size: 1rem; }
+
+            .popup-modal-close {
+                cursor: pointer;
+                font-size: 1.4rem;
+                line-height: 1;
+                color: #a1a1aa;
+                padding: 0 4px;
+            }
+            .popup-modal-close:hover { color: var(--text-white, #fff); }
+
+            .popup-modal-body { padding: 20px; }
+
+            /* Custom scrollbar — default browser scrollbar looked exactly
+            like what it is: unstyled. */
+            .popup-modal {
+                scrollbar-width: thin;
+                scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+            }
+            .popup-modal::-webkit-scrollbar { width: 8px; }
+            .popup-modal::-webkit-scrollbar-track { background: transparent; }
+            .popup-modal::-webkit-scrollbar-thumb {
+                background: rgba(255, 255, 255, 0.2);
+                border-radius: 4px;
+            }
+            .popup-modal::-webkit-scrollbar-thumb:hover {
+                background: rgba(255, 255, 255, 0.35);
+            }
+        </style>
+
+        <!-- Download Columns Popup -->
+        <div class="popup-modal-overlay" id="downloadColumnsOverlay" onclick="closeDownloadColumnsModal()"></div>
+        <div class="popup-modal" id="downloadColumnsModal" role="dialog" aria-modal="true" aria-labelledby="downloadColumnsTitle" style="max-width: 340px;">
+            <div class="popup-modal-head">
+                <h3 id="downloadColumnsTitle">Choose Columns</h3>
+                <span class="popup-modal-close" onclick="closeDownloadColumnsModal()">&times;</span>
+            </div>
+            <div class="popup-modal-body">
+                <p style="font-size: 0.85rem; color: #a1a1aa; margin-bottom: 14px;">
+                    Select which columns to include in the CSV.
+                </p>
+                <label style="display:block; margin-bottom:10px;">
+                    <input type="checkbox" class="dl-col-checkbox" data-col="name" checked> Business Name
+                </label>
+                <label style="display:block; margin-bottom:10px;">
+                    <input type="checkbox" class="dl-col-checkbox" data-col="address" checked> Address
+                </label>
+                <label style="display:block; margin-bottom:10px;">
+                    <input type="checkbox" class="dl-col-checkbox" data-col="phone" checked> Phone
+                </label>
+                <label style="display:block; margin-bottom:10px;">
+                    <input type="checkbox" class="dl-col-checkbox" data-col="website" checked> Website
+                </label>
+                <label style="display:block; margin-bottom:10px;">
+                    <input type="checkbox" class="dl-col-checkbox" data-col="email" checked> Email
+                </label>
+                <label style="display:block; margin-bottom:10px;">
+                    <input type="checkbox" class="dl-col-checkbox" data-col="category" checked> Category
+                </label>
+                <label style="display:block; margin-bottom:14px;">
+                    <input type="checkbox" class="dl-col-checkbox" data-col="fetched_at" checked> Scanned At
+                </label>
+                <button class="btn btn-signal" style="width:100%;" onclick="confirmDownloadColumns()">
+                    Download CSV
+                </button>
+            </div>
         </div>
 
     </x-slot:modalsAndDrawers>

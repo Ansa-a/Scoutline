@@ -54,3 +54,37 @@
     color: var(--primary-gold);
     text-decoration: none;
 }
+.input-container {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+
+/* Ensure the text doesn't type underneath the button */
+.input-container .form-input {
+    padding-right: 40px; 
+}
+
+.toggle-password-btn {
+    position: absolute;
+    right: 12px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: #a1a1aa; 
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.2s ease;
+}
+
+.toggle-password-btn:hover {
+    color: #ffffff;
+}
+
+.toggle-password-btn svg {
+    width: 20px;
+    height: 20px;
+}

@@ -11,6 +11,17 @@ use Illuminate\Support\Facades\Auth;
  //---------SIGN UP-------------
 class MemberController extends Controller
 {
+    const BLOCKED_EMAIL_DOMAINS = [
+       'gmail.com', 'googlemail.com',
+       'yahoo.com', 'ymail.com',
+       'outlook.com', 'hotmail.com', 'live.com', 'msn.com',
+       'icloud.com', 'me.com', 'mac.com',
+       'aol.com',
+       'protonmail.com', 'proton.me',
+       'zoho.com',
+       'mail.com',
+       'gmx.com',
+    ];
     public function create()
     {
         return view('signup');
@@ -20,7 +31,15 @@ class MemberController extends Controller
     {
         $validated = $request->validate([                                   //Validate the incoming form inputs
             'name' => 'required|string|max:255',
-            'email' => 'required|string|email|max:255|unique:members,email',
+            'email' => [
+                'required', 'string', 'email', 'max:255', 'unique:members,email',
+                function ($attribute, $value, $fail) {
+                    $domain = strtolower(substr(strrchr($value, '@'), 1));
+                    if (in_array($domain, self::BLOCKED_EMAIL_DOMAINS, true)) {
+                        $fail('Please sign up with your company email address, not a personal email provider.');
+                    }
+                },
+            ],
             'password' => 'required|string|min:8|confirmed',
         ]);
 
@@ -38,5 +57,4 @@ class MemberController extends Controller
         );
         Mail::to($user->email)->send(new EmailVerificationNotification($user->name, $temporarySignedUrl)); //Dispatch your custom notification email
         return redirect('/login')->with('success', 'Registration successful! Please log in.');   //Redirect to the dashboard page successfully
-    }
-}
+    }}
